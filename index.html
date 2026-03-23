@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Calendar API 連携デモ | 会議室予約システム</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/locales-all.global.min.js"></script>
+
+  <style>
+    :root {
+      --google-blue: #1a73e8;
+      --google-blue-hover: #1765cc;
+      --google-bg: #f8fafd;
+      --google-surface: #ffffff;
+      --google-line: #dadce0;
+      --google-text: #202124;
+      --google-sub: #5f6368;
+      --google-soft: #eef3fd;
+      --google-green: #188038;
+      --google-red: #d93025;
+      --google-yellow: #f9ab00;
+      --shadow-sm: 0 1px 2px rgba(60,64,67,0.15);
+      --shadow-md: 0 2px 6px rgba(60,64,67,0.18);
+      --radius: 18px;
+      --sidebar-width: 280px;
+      --header-height: 72px;
+      --font: 'Noto Sans JP', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      color: var(--google-text);
+      background: var(--google-bg);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .topbar {
+      height: var(--header-height);
+      background: var(--google-surface);
+      border-bottom: 1px solid #e8eaed;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .logo-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #e8f0fe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .logo-box svg {
+      width: 24px;
+      height: 24px;
+      fill: var(--google-blue);
+    }
+
+    .title-wrap {
+      min-width: 0;
+    }
+
+    .title-main {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.2px;
+    }
+
+    .title-sub {
+      font-size: 12px;
+      color: var(--google-sub);
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--google-line);
+      background: #fff;
+      color: var(--google-sub);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--google-green);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) 1fr;
+      height: calc(100vh - var(--header-height));
+      min-height: 0;
+    }
+
+    .sidebar {
+      background: var(--google-surface);
+      border-right: 1px solid #e8eaed;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .primary-btn {
+      width: 100%;
+      border: none;
+      background: var(--google-blue);
+      color: #fff;
+      padding: 13px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: 0.2s;
+      margin-bottom: 18px;
+    }
+
+    .primary-btn:hover {
+      background: var(--google-blue-hover);
+    }
+
+    .panel {
+      border: 1px solid var(--google-line);
+      border-radius: 16px;
+      background: #fff;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .panel p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--google-sub);
+    }
+
+    .room-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .room-item {
+      border: 1px solid var(--google-line);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      transition: 0.2s;
+      background: #fff;
+    }
+
+    .room-item:hover {
+      background: #f8fbff;
+      border-color: #c6dafc;
+    }
+
+    .room-item.active {
+      background: #e8f0fe;
+      border-color: #a8c7fa;
+    }
+
+    .room-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .room-name {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .room-cap {
+      font-size: 11px;
+      color: var(--google-sub);
+      border: 1px solid var(--google-line);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #fff;
+      white-space: nowrap;
+    }
+
+    .room-status {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .room-status.available {
+      color: var(--google-green);
+    }
+
+    .room-status.busy {
+      color: var(--google-red);
+    }
+
+    .content {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .calendar-toolbar {
+      background: var(--google-surface);
+      border-bottom: 1px solid #e8eaed;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn, .outline-btn {
+      border: 1px solid var(--google-line);
+      background: #fff;
+      color: var(--google-text);
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .nav-btn:hover, .outline-btn:hover {
+      background: #f6f9fe;
+      border-color: #c6dafc;
+    }
+
+    .date-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      margin-left: 4px;
+    }
+
+    .calendar-shell {
+      padding: 18px;
+      overflow: auto;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .calendar-card {
+      background: #fff;
+      border: 1px solid var(--google-line);
+      border-radius: 24px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      min-height: 100%;
+    }
+
+    #calendar {
+      min-height: 780px;
+    }
+
+    .fc {
+      font-family: var(--font);
+    }
+
+    .fc .fc-toolbar {
+      display: none;
+    }
+
+    .fc-theme-standard td,
+    .fc-theme-standard th,
+    .fc-theme-standard .fc-scrollgrid {
+      border-color: #e8eaed;
+    }
+
+    .fc .fc-timegrid-slot-label-cushion,
+    .fc .fc-col-header-cell-cushion {
+      color: var(--google-sub);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 8px;
+      text-decoration: none;
+    }
+
+    .fc .fc-day-today {
+      background: rgba(26,115,232,0.04) !important;
+    }
+
+    .fc .fc-timegrid-now-indicator-line {
+      border-color: #ea4335;
+    }
+
+    .fc .fc-timegrid-now-indicator-arrow {
+      border-color: #ea4335;
+      color: #ea4335;
+    }
+
+    .fc-event {
+      border: none !important;
+      border-radius: 10px !important;
+      box-shadow: 0 1px 3px rgba(60,64,67,0.18);
+      padding: 2px 0;
+    }
+
+    .fc-event .fc-event-main {
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .fc-direction-ltr .fc-timegrid-col-events {
+      margin: 0 4px 0 2px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 0 18px 18px;
+      background: #fff;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--google-sub);
+      font-weight: 700;
+      border: 1px solid var(--google-line);
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: #fff;
+    }
+
+    .legend-color {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(32, 33, 36, 0.38);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 9999;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: min(560px, 100%);
+      background: #fff;
+      border-radius: 24px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.18);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 20px 22px 14px;
+      border-bottom: 1px solid #e8eaed;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 800;
+      margin: 0 0 6px;
+    }
+
+    .modal-sub {
+      font-size: 12px;
+      color: var(--google-sub);
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--google-sub);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid var(--google-line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: var(--font);
+      outline: none;
+      background: #fff;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: #8ab4f8;
+      box-shadow: 0 0 0 3px rgba(26,115,232,0.10);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 16px 22px 22px;
+      border-top: 1px solid #e8eaed;
+    }
+
+    .danger-note {
+      background: #fef7e0;
+      color: #7a4f01;
+      border: 1px solid #f6d78b;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.6;
+      font-weight: 700;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #202124;
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.18);
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 10000;
+      max-width: 380px;
+      line-height: 1.5;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1080px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        display: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .topbar {
+        height: auto;
+        padding: 14px;
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .calendar-toolbar {
+        padding: 12px 14px;
+      }
+
+      .calendar-shell {
+        padding: 14px;
+      }
+
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+
+      .date-title {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-box" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.89-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.11-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/>
+        </svg>
+      </div>
+      <div class="title-wrap">
+        <div class="title-main">会議室予約システム デモ</div>
+        <div class="title-sub">Google Calendar API / Apps Script 連携を想定したポートフォリオ用デモ画面</div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="pill"><span class="dot"></span>Demo Sync Active</div>
+      <div class="pill" id="clockText">--:-- JST</div>
+      <div class="pill" id="syncText">最終同期: --:--</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <button class="primary-btn" id="openBookingBtn">＋ 予約を作成</button>
+
+      <section class="panel">
+        <h3>デモ概要</h3>
+        <p>
+          本画面は、Google Calendar API と Google Apps Script を利用した
+          社内会議室予約システムを想定したデモ版です。<br><br>
+          公開用ポートフォリオのため、表示データはサンプルですが、
+          実運用では予約登録・重複確認・チェックイン・返却処理などを
+          API経由で連携する構成を想定しています。
+        </p>
+      </section>
+
+      <section class="panel">
+        <h3>会議室フィルター</h3>
+        <div class="room-list" id="roomList"></div>
+      </section>
+
+      <section class="panel">
+        <h3>ポイント</h3>
+        <p>
+          ・Google Calendar風UI<br>
+          ・日本語業務画面を想定<br>
+          ・GitHub Pages公開向け構成<br>
+          ・デモデータで即確認可能
+        </p>
+      </section>
+    </aside>
+
+    <section class="content">
+      <div class="calendar-toolbar">
+        <div class="toolbar-left">
+          <button class="nav-btn" id="todayBtn">今日</button>
+          <button class="nav-btn" id="prevBtn">‹</button>
+          <button class="nav-btn" id="nextBtn">›</button>
+          <div class="date-title" id="dateTitle">--</div>
+        </div>
+
+        <div class="toolbar-right">
+          <button class="outline-btn" id="viewDayBtn">日</button>
+          <button class="outline-btn" id="viewWeekBtn">週</button>
+          <button class="outline-btn" id="reloadBtn">再読み込み</button>
+        </div>
+      </div>
+
+      <div class="calendar-shell">
+        <div class="calendar-card">
+          <div id="calendar"></div>
+          <div class="legend">
+            <div class="legend-item"><span class="legend-color" style="background:#4285f4;"></span>会議室A</div>
+            <div class="legend-item"><span class="legend-color" style="background:#0b8043;"></span>会議室B</div>
+            <div class="legend-item"><span class="legend-color" style="background:#9334e6;"></span>集中ブース</div>
+            <div class="legend-item"><span class="legend-color" style="background:#f4511e;"></span>来客対応室</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-overlay" id="bookingModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">予約作成</h2>
+        <p class="modal-sub">
+          デモ用フォームです。実際の環境では Google Calendar API / Apps Script に送信される想定です。
+        </p>
+      </div>
+
+      <div class="modal-body">
+        <div class="danger-note">
+          ※ このページはポートフォリオ公開用のデモ版です。実際の組織データや個人情報は使用していません。
+        </div>
+
+        <div class="field">
+          <label for="reserveTitle">件名</label>
+          <input id="reserveTitle" type="text" placeholder="例: 週次進捗会議" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="reserveRoom">会議室</label>
+            <select id="reserveRoom"></select>
+          </div>
+          <div class="field">
+            <label for="reserveUser">予約者名</label>
+            <input id="reserveUser" type="text" placeholder="例: Park Jeonggeun" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="reserveStart">開始日時</label>
+            <input id="reserveStart" type="datetime-local" />
+          </div>
+          <div class="field">
+            <label for="reserveEnd">終了日時</label>
+            <input id="reserveEnd" type="datetime-local" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="reserveDesc">備考</label>
+          <textarea id="reserveDesc" rows="4" placeholder="例: Google Meet 同時接続あり"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="outline-btn" id="closeModalBtn">キャンセル</button>
+        <button class="nav-btn" id="saveBookingBtn" style="background: var(--google-blue); color: #fff; border-color: var(--google-blue);">予約登録</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const roomMaster = [
+      { id: 'room-a', name: '会議室A', color: '#4285f4', capacity: '6名' },
+      { id: 'room-b', name: '会議室B', color: '#0b8043', capacity: '8名' },
+      { id: 'booth-1', name: '集中ブース', color: '#9334e6', capacity: '2名' },
+      { id: 'guest-room', name: '来客対応室', color: '#f4511e', capacity: '4名' }
+    ];
+
+    let selectedRoomId = 'all';
+    let calendar;
+
+    function nowJst() {
+      return new Date();
+    }
+
+    function formatClock(date) {
+      return new Intl.DateTimeFormat('ja-JP', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Tokyo'
+      }).format(date);
+    }
+
+    function formatTitleDate(date) {
+      return new Intl.DateTimeFormat('ja-JP', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short'
+      }).format(date);
+    }
+
+    function toLocalInputValue(date) {
+      const pad = n => String(n).padStart(2, '0');
+      const y = date.getFullYear();
+      const m = pad(date.getMonth() + 1);
+      const d = pad(date.getDate());
+      const h = pad(date.getHours());
+      const min = pad(date.getMinutes());
+      return `${y}-${m}-${d}T${h}:${min}`;
+    }
+
+    function addHours(date, hours) {
+      const copy = new Date(date);
+      copy.setHours(copy.getHours() + hours);
+      return copy;
+    }
+
+    function seedEvents() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const base = `${yyyy}-${mm}-${dd}`;
+
+      return [
+        {
+          id: 'evt-1',
+          title: '営業定例',
+          start: `${base}T09:30:00`,
+          end: `${base}T10:30:00`,
+          extendedProps: { roomId: 'room-a', roomName: '会議室A', owner: '営業部' },
+          backgroundColor: '#4285f4'
+        },
+        {
+          id: 'evt-2',
+          title: '採用面接',
+          start: `${base}T11:00:00`,
+          end: `${base}T12:00:00`,
+          extendedProps: { roomId: 'guest-room', roomName: '来客対応室', owner: '人事部' },
+          backgroundColor: '#f4511e'
+        },
+        {
+          id: 'evt-3',
+          title: '開発レビュー',
+          start: `${base}T13:00:00`,
+          end: `${base}T14:30:00`,
+          extendedProps: { roomId: 'room-b', roomName: '会議室B', owner: '開発部' },
+          backgroundColor: '#0b8043'
+        },
+        {
+          id: 'evt-4',
+          title: '資料作成集中時間',
+          start: `${base}T15:00:00`,
+          end: `${base}T17:00:00`,
+          extendedProps: { roomId: 'booth-1', roomName: '集中ブース', owner: 'Park Jeonggeun' },
+          backgroundColor: '#9334e6'
+        }
+      ];
+    }
+
+    let demoEvents = seedEvents();
+
+    function getFilteredEvents() {
+      if (selectedRoomId === 'all') return demoEvents;
+      return demoEvents.filter(evt => evt.extendedProps.roomId === selectedRoomId);
+    }
+
+    function renderRoomList() {
+      const roomList = document.getElementById('roomList');
+      roomList.innerHTML = '';
+
+      const allItem = document.createElement('div');
+      allItem.className = `room-item ${selectedRoomId === 'all' ? 'active' : ''}`;
+      allItem.innerHTML = `
+        <div class="room-top">
+          <div class="room-name">全ての会議室</div>
+          <div class="room-cap">ALL</div>
+        </div>
+        <div class="room-status available">表示中</div>
+      `;
+      allItem.addEventListener('click', () => {
+        selectedRoomId = 'all';
+        refreshAll();
+      });
+      roomList.appendChild(allItem);
+
+      roomMaster.forEach(room => {
+        const busy = demoEvents.some(evt => evt.extendedProps.roomId === room.id);
+        const el = document.createElement('div');
+        el.className = `room-item ${selectedRoomId === room.id ? 'active' : ''}`;
+        el.innerHTML = `
+          <div class="room-top">
+            <div class="room-name">${room.name}</div>
+            <div class="room-cap">${room.capacity}</div>
+          </div>
+          <div class="room-status ${busy ? 'busy' : 'available'}">
+            ${busy ? '予約あり' : '空きあり'}
+          </div>
+        `;
+        el.addEventListener('click', () => {
+          selectedRoomId = room.id;
+          refreshAll();
+        });
+        roomList.appendChild(el);
+      });
+    }
+
+    function refreshTitle() {
+      document.getElementById('dateTitle').textContent = formatTitleDate(calendar.getDate());
+      document.getElementById('syncText').textContent = `最終同期: ${formatClock(new Date())}`;
+    }
+
+    function refreshAll() {
+      renderRoomList();
+      calendar.removeAllEvents();
+      getFilteredEvents().forEach(evt => calendar.addEvent(evt));
+      refreshTitle();
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function openModal(defaultDate = null) {
+      const modal = document.getElementById('bookingModal');
+      modal.classList.add('show');
+
+      const roomSelect = document.getElementById('reserveRoom');
+      roomSelect.innerHTML = roomMaster.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+
+      if (selectedRoomId !== 'all') {
+        roomSelect.value = selectedRoomId;
+      }
+
+      const startInput = document.getElementById('reserveStart');
+      const endInput = document.getElementById('reserveEnd');
+      const baseDate = defaultDate || new Date();
+      const start = new Date(baseDate);
+      start.setMinutes(0, 0, 0);
+      if (start.getHours() < 9) start.setHours(9);
+      const end = addHours(start, 1);
+
+      startInput.value = toLocalInputValue(start);
+      endInput.value = toLocalInputValue(end);
+    }
+
+    function closeModal() {
+      document.getElementById('bookingModal').classList.remove('show');
+    }
+
+    function saveBooking() {
+      const title = document.getElementById('reserveTitle').value.trim();
+      const roomId = document.getElementById('reserveRoom').value;
+      const user = document.getElementById('reserveUser').value.trim();
+      const start = document.getElementById('reserveStart').value;
+      const end = document.getElementById('reserveEnd').value;
+      const desc = document.getElementById('reserveDesc').value.trim();
+
+      if (!title || !roomId || !user || !start || !end) {
+        showToast('入力項目を確認してください。');
+        return;
+      }
+
+      if (new Date(start) >= new Date(end)) {
+        showToast('終了日時は開始日時より後にしてください。');
+        return;
+      }
+
+      const room = roomMaster.find(r => r.id === roomId);
+
+      demoEvents.push({
+        id: `evt-${Date.now()}`,
+        title,
+        start,
+        end,
+        backgroundColor: room.color,
+        extendedProps: {
+          roomId: room.id,
+          roomName: room.name,
+          owner: user,
+          description: desc
+        }
+      });
+
+      closeModal();
+      refreshAll();
+      showToast('デモ予約を登録しました。実運用では API 連携で保存されます。');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+        locale: 'ja',
+        initialView: 'timeGridWeek',
+        firstDay: 1,
+        height: 'auto',
+        headerToolbar: false,
+        allDaySlot: false,
+        slotMinTime: '08:00:00',
+        slotMaxTime: '21:00:00',
+        nowIndicator: true,
+        expandRows: true,
+        selectable: true,
+        editable: false,
+        dayMaxEvents: true,
+        slotLabelFormat: {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        },
+        eventTimeFormat: {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        },
+        events: getFilteredEvents(),
+        dateClick(info) {
+          openModal(info.date);
+        },
+        eventClick(info) {
+          const e = info.event;
+          const roomName = e.extendedProps.roomName || '未設定';
+          const owner = e.extendedProps.owner || '未設定';
+          showToast(`件名: ${e.title} / 会議室: ${roomName} / 予約者: ${owner}`);
+        },
+        eventDidMount(info) {
+          const roomName = info.event.extendedProps.roomName || '';
+          const owner = info.event.extendedProps.owner || '';
+          info.el.title = `${info.event.title}\n${roomName}\n予約者: ${owner}`;
+        },
+        datesSet() {
+          refreshTitle();
+        }
+      });
+
+      calendar.render();
+
+      renderRoomList();
+      refreshTitle();
+
+      document.getElementById('todayBtn').addEventListener('click', () => {
+        calendar.today();
+        refreshTitle();
+      });
+
+      document.getElementById('prevBtn').addEventListener('click', () => {
+        calendar.prev();
+        refreshTitle();
+      });
+
+      document.getElementById('nextBtn').addEventListener('click', () => {
+        calendar.next();
+        refreshTitle();
+      });
+
+      document.getElementById('reloadBtn').addEventListener('click', () => {
+        refreshAll();
+        showToast('デモデータを再読み込みしました。');
+      });
+
+      document.getElementById('viewDayBtn').addEventListener('click', () => {
+        calendar.changeView('timeGridDay');
+        refreshTitle();
+      });
+
+      document.getElementById('viewWeekBtn').addEventListener('click', () => {
+        calendar.changeView('timeGridWeek');
+        refreshTitle();
+      });
+
+      document.getElementById('openBookingBtn').addEventListener('click', () => openModal());
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('saveBookingBtn').addEventListener('click', saveBooking);
+
+      document.getElementById('bookingModal').addEventListener('click', (e) => {
+        if (e.target.id === 'bookingModal') closeModal();
+      });
+
+      setInterval(() => {
+        document.getElementById('clockText').textContent = `${formatClock(nowJst())} JST`;
+      }, 1000);
+
+      document.getElementById('clockText').textContent = `${formatClock(nowJst())} JST`;
+      document.getElementById('syncText').textContent = `最終同期: ${formatClock(new Date())}`;
+    });
+  </script>
+</body>
+</html>
